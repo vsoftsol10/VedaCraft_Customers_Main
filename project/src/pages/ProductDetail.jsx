@@ -489,7 +489,7 @@ export default function ProductDetailsPage() {
     const { id } = useParams();
     const { t } = useTranslation();
     const { addToCart } = useCart();
-    const { user, addAddress } = useAuth();
+    const { user, addresses, addAddress } = useAuth();
     const [isAddressDrawerOpen, setIsAddressDrawerOpen] = useState(false);
     const navigate = useNavigate();
     const [product, setProduct] = useState(null);
@@ -822,7 +822,28 @@ export default function ProductDetailsPage() {
               <button disabled={isOutOfStock} onClick={() => {
             if (isOutOfStock)
                 return;
-            setIsAddressDrawerOpen(true);
+            if (addresses && addresses.length > 0) {
+                navigate('/checkout', {
+                    state: {
+                        buyNowItem: {
+                            id: product.id,
+                            name: product.name,
+                            category: product.category,
+                            price: displayPrice,
+                            originalPrice: pricing.mrp,
+                            discountPrice: pricing.hasDiscount ? displayPrice : null,
+                            offer: product.offer,
+                            activeOffer: product.activeOffer,
+                            image: product.image,
+                            quantity: quantity,
+                            stock: stockQuantity,
+                            rating: product.rating,
+                        }
+                    }
+                });
+            } else {
+                setIsAddressDrawerOpen(true);
+            }
         }} className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 font-semibold py-2.5 px-6 rounded-md transition-colors text-sm disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500">
                 {t('product.buyNow')}
               </button>
@@ -950,6 +971,24 @@ export default function ProductDetailsPage() {
         onSave={async (addressData) => {
           await addAddress(addressData);
           setIsAddressDrawerOpen(false);
+          navigate('/checkout', {
+            state: {
+              buyNowItem: {
+                id: product.id,
+                name: product.name,
+                category: product.category,
+                price: displayPrice,
+                originalPrice: pricing.mrp,
+                discountPrice: pricing.hasDiscount ? displayPrice : null,
+                offer: product.offer,
+                activeOffer: product.activeOffer,
+                image: product.image,
+                quantity: quantity,
+                stock: stockQuantity,
+                rating: product.rating,
+              }
+            }
+          });
         }}
       />
     </div>);
