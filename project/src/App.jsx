@@ -11,6 +11,7 @@ import FashionPage from './pages/FashionPage';
 import CategoryPageLayout from './components/Category/CategoryPageLayout';
 import DecorItemsPage from './pages/DecorItemsPage';
 import ProductDetail from './pages/ProductDetail';
+import ShopPage from './pages/ShopPage';
 import Footer from './components/Footer/Footer';
 import WishlistPage from './pages/WishlistPage';
 import CheckoutPage from './pages/CheckoutPage';
@@ -82,6 +83,7 @@ function App() {
                       <Route path="/fashion" element={<FashionPage />}/>
                       <Route path="/decor" element={<DecorItemsPage />}/>
                       <Route path="/product/:id" element={<ProductDetail />}/>
+                      <Route path="/shop/:sellerId" element={<ShopPage />}/>
                       <Route path="/wishlist" element={<WishlistPage />}/>
                       <Route path="/checkout" element={<CheckoutPage />}/>
                       <Route path="/search" element={<SearchResultsPage />}/>

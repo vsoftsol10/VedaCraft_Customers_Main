@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     Home,
@@ -19,7 +19,10 @@ import { useCart } from '../context/CartContext';
 import { useTranslation } from 'react-i18next';
 import AddAddressDrawer from '../components/Checkout/AddAddressDrawer';
 import { supabase } from '../lib/supabase';
+import { checkDeliveryState } from '../services/deliveryApi';
 import { getProductPricing } from '../utils/pricing';
+
+const COD_FEE = 10;
 
 const API_BASE_URL =
     import.meta.env.VITE_API_BASE_URL ||
@@ -107,6 +110,7 @@ export default function CheckoutPage() {
     }, [addresses, selectedLocation]);
 
     const [view, setView] = useState(() => (addresses.length > 0 ? 'summary' : 'address')); // 'summary' | 'address' | 'payment'
+    const hasInitializedSummaryView = useRef(addresses.length > 0);
     const [selectedAddressId, setSelectedAddressId] = useState(() => {
         if (selectedLocation?.type === 'address') {
             return selectedLocation.value;
@@ -122,6 +126,14 @@ export default function CheckoutPage() {
     const [openMenuId, setOpenMenuId] = useState(null);
     const [isPlacingOrder, setIsPlacingOrder] = useState(false);
     const [orderPlaced, setOrderPlaced] = useState(false);
+    const [deliveryInfo, setDeliveryInfo] = useState(null);
+
+    useEffect(() => {
+        if (!hasInitializedSummaryView.current && addresses.length > 0) {
+            hasInitializedSummaryView.current = true;
+            setView('summary');
+        }
+    }, [addresses.length]);
 
     useEffect(() => {
         if (orderedAddresses.length > 0 && !orderedAddresses.find((a) => a.id === selectedAddressId)) {
@@ -134,6 +146,25 @@ export default function CheckoutPage() {
         ? `${selectedAddress.city} - ${selectedAddress.pincode}`
         : selectedLocation?.text || 'Tirunelveli - 627002';
 
+    useEffect(() => {
+        let active = true;
+        if (selectedAddress?.state) {
+            checkDeliveryState(selectedAddress.state).then((info) => {
+                if (active) {
+                    setDeliveryInfo(info);
+                }
+            });
+        } else {
+            setDeliveryInfo(null);
+        }
+        return () => {
+            active = false;
+        };
+    }, [selectedAddress?.state]);
+
+    const isDeliveryBlocked = Boolean(deliveryInfo && deliveryInfo.is_active === false);
+    const hasOutOfStockItem = checkoutItems.some((item) => item.stock !== undefined && Number(item.stock) <= 0);
+
     const deliveryDate = useMemo(() => {
         const d = new Date();
         d.setDate(d.getDate() + 5);
@@ -144,7 +175,8 @@ export default function CheckoutPage() {
     const bagTotal = checkoutItems.reduce((acc, item) => acc + getProductPricing(item).mrp * (item.quantity || 1), 0);
     const discount = checkoutItems.reduce((acc, item) => acc + getProductPricing(item).discountAmount * (item.quantity || 1), 0);
     const subtotal = checkoutItems.reduce((acc, item) => acc + getProductPricing(item).salePrice * (item.quantity || 1), 0);
-    const youPay = subtotal;
+    const codFee = selectedPayment === 'cod' ? COD_FEE : 0;
+    const youPay = subtotal + codFee;
 
     const handleOpenAddAddress = () => {
         setEditingAddress(null);
@@ -269,8 +301,16 @@ export default function CheckoutPage() {
             alert(t('checkout.noItems', 'No items in checkout.'));
             return;
         }
+        if (hasOutOfStockItem) {
+            alert(t('checkout.outOfStock', 'Out of stock products cannot be purchased.'));
+            return;
+        }
         if (!selectedAddress) {
             setView('address');
+            return;
+        }
+        if (isDeliveryBlocked) {
+            alert(t('checkout.deliveryUnavailable', `Delivery is currently unavailable in ${selectedAddress.state}. Please choose another address.`));
             return;
         }
         setIsPlacingOrder(true);
@@ -382,12 +422,26 @@ export default function CheckoutPage() {
                     {/* Back + Payment Header */}
                     <button
                         type="button"
-                        onClick={() => setView('address')}
+                        onClick={() => setView(selectedAddress ? 'summary' : 'address')}
                         className="inline-flex items-center gap-2 text-base font-bold text-gray-900 hover:text-green-700 transition-colors mb-6"
                     >
                         <ArrowLeft className="w-4 h-4" />
                         Payment
                     </button>
+
+                    {isDeliveryBlocked && (
+                        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm text-red-700">
+                            Delivery is currently unavailable in {selectedAddress?.state}. Please{' '}
+                            <button
+                                type="button"
+                                onClick={() => setView('address')}
+                                className="font-semibold underline hover:text-red-800"
+                            >
+                                choose another address
+                            </button>
+                            .
+                        </div>
+                    )}
 
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                         {/* Left Column: Choose a Payment Method */}
@@ -441,7 +495,7 @@ export default function CheckoutPage() {
 
                         {/* Middle Column: Active Payment Box */}
                         <div className="lg:col-span-4 lg:mt-8">
-                            {selectedPayment === 'upi' || selectedPayment === 'card' ? (
+                            {selectedPayment === 'card' ? (
                                 <div className="bg-white border border-gray-200 rounded-lg p-4">
                                     <h3 className="text-sm font-bold text-gray-900 mb-3">
                                         Enter Card details
@@ -504,7 +558,7 @@ export default function CheckoutPage() {
 
                                     <button
                                         type="button"
-                                        disabled={isPlacingOrder}
+                                        disabled={isPlacingOrder || isDeliveryBlocked || hasOutOfStockItem}
                                         onClick={handlePlaceOrder}
                                         className="w-full bg-[#F7C61F] hover:bg-[#E5B515] text-gray-900 font-semibold py-2.5 rounded-md text-xs sm:text-sm transition-colors disabled:opacity-60"
                                     >
@@ -531,11 +585,15 @@ export default function CheckoutPage() {
 
                                     <button
                                         type="button"
-                                        disabled={isPlacingOrder}
+                                        disabled={isPlacingOrder || isDeliveryBlocked || hasOutOfStockItem}
                                         onClick={handlePlaceOrder}
                                         className="w-full bg-[#F7C61F] hover:bg-[#E5B515] text-gray-900 font-semibold py-2.5 rounded-md text-xs sm:text-sm transition-colors disabled:opacity-60"
                                     >
-                                        {isPlacingOrder ? 'Placing Order...' : 'Place Order'}
+                                        {isPlacingOrder
+                                            ? 'Placing Order...'
+                                            : selectedPayment === 'cod'
+                                            ? `Place Order (${formatCurrency(youPay)})`
+                                            : `Pay ${formatCurrency(youPay)}`}
                                     </button>
                                 </div>
                             )}
@@ -570,6 +628,12 @@ export default function CheckoutPage() {
                                         <span>{t('cart.convenience', 'Convenience Charges')}</span>
                                         <span className="text-green-700 font-medium">{t('cart.free', 'Free')}</span>
                                     </div>
+                                    {codFee > 0 && (
+                                        <div className="flex justify-between">
+                                            <span>Cash on Delivery Fee</span>
+                                            <span className="font-semibold">{formatCurrency(codFee)}</span>
+                                        </div>
+                                    )}
                                     <div className="pt-2 flex justify-between items-center">
                                         <span className="text-base font-bold text-gray-900">
                                             {t('cart.youPay', 'You Pay')}
@@ -703,19 +767,26 @@ export default function CheckoutPage() {
 
                         <div className="flex justify-between items-center text-sm sm:text-base font-bold text-gray-900">
                             <span>Total</span>
-                            <span>{formatCurrency(youPay)}</span>
+                            <span>{formatCurrency(subtotal)}</span>
                         </div>
                     </div>
+
+                    {isDeliveryBlocked && (
+                        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm text-red-700">
+                            Delivery is currently unavailable in {selectedAddress?.state}. Please choose another address.
+                        </div>
+                    )}
 
                     {/* Ship to this Address CTA */}
                     <div className="mt-5">
                         <button
                             type="button"
+                            disabled={isDeliveryBlocked || hasOutOfStockItem || checkoutItems.length === 0}
                             onClick={() => {
                                 setView('payment');
                                 window.scrollTo({ top: 0, behavior: 'smooth' });
                             }}
-                            className="w-full bg-[#2E7D32] hover:bg-[#1B5E20] text-white font-semibold py-3.5 rounded-lg text-sm tracking-wide uppercase transition-colors shadow-sm"
+                            className="w-full bg-[#2E7D32] hover:bg-[#1B5E20] text-white font-semibold py-3.5 rounded-lg text-sm tracking-wide uppercase transition-colors shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             SHIP TO THIS ADDRESS
                         </button>

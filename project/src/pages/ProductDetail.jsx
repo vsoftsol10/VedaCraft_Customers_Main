@@ -9,6 +9,7 @@ import WishlistButton from '../components/Products/WishlistButton';
 import AddAddressDrawer from '../components/Checkout/AddAddressDrawer';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useLoginPrompt } from '../context/LoginPromptContext';
 import { getProductBySlug, getProductDetails, getProductReviews, getProductStore, getProductsByCategory, searchProducts } from '../services/productApi';
 import { mapApiProductToProduct } from '../types/product';
 import { allProducts } from '../data/allProducts';
@@ -489,7 +490,8 @@ export default function ProductDetailsPage() {
     const { id } = useParams();
     const { t } = useTranslation();
     const { addToCart } = useCart();
-    const { user, addresses, addAddress } = useAuth();
+    const { user, addresses, addAddress, fetchAddresses } = useAuth();
+    const { showLoginPrompt } = useLoginPrompt();
     const [isAddressDrawerOpen, setIsAddressDrawerOpen] = useState(false);
     const navigate = useNavigate();
     const [product, setProduct] = useState(null);
@@ -819,27 +821,34 @@ export default function ProductDetailsPage() {
         }} className="bg-[#1B5E20] hover:bg-[#144718] text-white font-semibold py-2.5 px-6 rounded-md transition-colors shadow-sm text-sm disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500 disabled:shadow-none">
                 {isOutOfStock ? 'Out of stock' : t('product.addToCart')}
               </button>
-              <button disabled={isOutOfStock} onClick={() => {
+              <button disabled={isOutOfStock} onClick={async () => {
             if (isOutOfStock)
                 return;
-            if (addresses && addresses.length > 0) {
+            if (!user) {
+                showLoginPrompt('default');
+                return;
+            }
+            const buyNowItem = {
+                id: product.id,
+                slug: product.slug,
+                name: product.name,
+                category: product.category,
+                price: displayPrice,
+                originalPrice: pricing.mrp,
+                discountPrice: pricing.hasDiscount ? displayPrice : null,
+                offer: product.offer,
+                activeOffer: product.activeOffer,
+                image: product.image,
+                quantity: quantity,
+                stock: stockQuantity,
+                rating: product.rating,
+            };
+            const availableAddresses = addresses && addresses.length > 0
+                ? addresses
+                : await fetchAddresses();
+            if (availableAddresses && availableAddresses.length > 0) {
                 navigate('/checkout', {
-                    state: {
-                        buyNowItem: {
-                            id: product.id,
-                            name: product.name,
-                            category: product.category,
-                            price: displayPrice,
-                            originalPrice: pricing.mrp,
-                            discountPrice: pricing.hasDiscount ? displayPrice : null,
-                            offer: product.offer,
-                            activeOffer: product.activeOffer,
-                            image: product.image,
-                            quantity: quantity,
-                            stock: stockQuantity,
-                            rating: product.rating,
-                        }
-                    }
+                    state: { buyNowItem }
                 });
             } else {
                 setIsAddressDrawerOpen(true);
@@ -902,14 +911,19 @@ export default function ProductDetailsPage() {
 
             {store && (<section className="mt-6 rounded-xl border border-gray-200 bg-white p-5">
               <h3 className="mb-4 text-base font-bold text-gray-900">{t('productDetail.soldBy', 'Sold by')}</h3>
-              <div className="flex items-center gap-3">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
-                  <Store className="h-7 w-7" />
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+                    <Store className="h-7 w-7" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-lg font-semibold text-gray-900">{store.name}</p>
+                    <span className="mt-1 inline-flex rounded bg-fuchsia-50 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-700">{t('productDetail.trustedSeller', 'Trusted seller')}</span>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="truncate text-lg font-semibold text-gray-900">{store.name}</p>
-                  <span className="mt-1 inline-flex rounded bg-fuchsia-50 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-700">{t('productDetail.trustedSeller', 'Trusted seller')}</span>
-                </div>
+                {store.seller_id && (<Link to={`/shop/${encodeURIComponent(store.seller_id)}`} state={{ store }} className="shrink-0 rounded-md border border-[#1B5E20] px-4 py-2 text-sm font-semibold text-[#1B5E20] transition-colors hover:bg-green-50">
+                  {t('productDetail.viewShop', 'View Shop')}
+                </Link>)}
               </div>
               <div className="mt-4 grid grid-cols-2 gap-4 border-t border-gray-100 pt-4">
                 <div>
@@ -969,26 +983,32 @@ export default function ProductDetailsPage() {
         isOpen={isAddressDrawerOpen}
         onClose={() => setIsAddressDrawerOpen(false)}
         onSave={async (addressData) => {
-          await addAddress(addressData);
-          setIsAddressDrawerOpen(false);
-          navigate('/checkout', {
-            state: {
-              buyNowItem: {
-                id: product.id,
-                name: product.name,
-                category: product.category,
-                price: displayPrice,
-                originalPrice: pricing.mrp,
-                discountPrice: pricing.hasDiscount ? displayPrice : null,
-                offer: product.offer,
-                activeOffer: product.activeOffer,
-                image: product.image,
-                quantity: quantity,
-                stock: stockQuantity,
-                rating: product.rating,
+          try {
+            await addAddress(addressData);
+            setIsAddressDrawerOpen(false);
+            navigate('/checkout', {
+              state: {
+                buyNowItem: {
+                  id: product.id,
+                  slug: product.slug,
+                  name: product.name,
+                  category: product.category,
+                  price: displayPrice,
+                  originalPrice: pricing.mrp,
+                  discountPrice: pricing.hasDiscount ? displayPrice : null,
+                  offer: product.offer,
+                  activeOffer: product.activeOffer,
+                  image: product.image,
+                  quantity: quantity,
+                  stock: stockQuantity,
+                  rating: product.rating,
+                }
               }
-            }
-          });
+            });
+          } catch (err) {
+            console.error('Failed to save address:', err);
+            alert(err.message || 'Could not save address. Please try again.');
+          }
         }}
       />
     </div>);

@@ -14,6 +14,7 @@ const router = Router();
 router.get('/', validateProductQuery, productController.getProducts);
 router.get('/search', validateProductQuery, productController.searchProducts);
 router.get('/category/:category', validateProductQuery, productController.getProductsByCategory);
+router.get('/store/:sellerId', storeController.getStoreCatalog);
 router.get('/:id/reviews', validateProductId, productReviewController.getProductReviews);
 router.get('/:id/store', validateProductId, storeController.getProductStore);
 router.get('/:id/details', validateProductId, productDetailController.getProductDetail);

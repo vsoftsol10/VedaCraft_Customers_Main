@@ -28,7 +28,7 @@ const trackingSteps = [
   { labelKey: 'orders.tracking.delivered', icon: Home },
 ];
 
-const RETURN_WINDOW_DAYS = 3;
+const RETURN_WINDOW_DAYS = 7;
 const RETURN_REQUESTED_STATUS = 'Return Requested';
 const NON_CANCELLABLE_STATUSES = [
   'Shipped',
@@ -408,7 +408,8 @@ export default function OrderTrackingPage() {
                 <p className="text-xs text-[#2d6a2d] font-medium mt-2">
                   {t(
                     'orders.returnWindowNote',
-                    `Eligible for return within ${RETURN_WINDOW_DAYS} days of delivery.`
+                    `Eligible for return within ${RETURN_WINDOW_DAYS} days of delivery.`,
+                    { days: RETURN_WINDOW_DAYS }
                   )}
                 </p>
               )}

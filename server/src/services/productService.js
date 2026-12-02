@@ -176,3 +176,18 @@ export const getProductDtosByIds = async (ids = []) => {
 };
 export const getProductsByCategory = async (category, filters) => getProducts({ ...filters, category });
 export const searchProducts = async (search, filters) => getProducts({ ...filters, search });
+export const getProductsBySellerId = async (sellerId) => {
+  const id = String(sellerId || '').trim();
+  if (!id) return [];
+  const { data, error } = await getProductClient()
+    .from('seller_products')
+    .select(PRODUCT_COLUMNS)
+    .eq('seller_id', id)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false });
+  if (error) throw new AppError(error.message, 500);
+  let offersByProductId = new Map();
+  try { offersByProductId = await getActiveOffersByProductId(data || []); }
+  catch (offerError) { console.warn('Failed to load active offers:', offerError.message); }
+  return (data || []).map((product) => toProductDto(product, offersByProductId.get(String(product.id))));
+};

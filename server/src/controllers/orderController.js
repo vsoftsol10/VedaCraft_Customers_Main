@@ -13,6 +13,8 @@ const getUserEmail = (req) => req.user?.email || '';
 const getUserName = (req) =>
   req.user?.user_metadata?.full_name || req.user?.email?.split('@')[0] || '';
 const SHIPPED_STATUSES = new Set(['Shipped', 'In Transit', 'Out for Delivery', 'Delivered']);
+const COD_FEE = 10;
+const RETURN_WINDOW_DAYS = 7;
 
 const resolveOrderItems = async (items = []) => {
   const requestedItems = Array.isArray(items) ? items : [];
@@ -96,13 +98,17 @@ export const createOrder = async (req, res, next) => {
     const userEmail = getUserEmail(req);
     const userName = getUserName(req);
     const items = supabaseAdmin ? await resolveOrderItems(payload.items) : (Array.isArray(payload.items) ? payload.items : []);
-    const total = items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0), 0);
+    const paymentMethodNormalized = String(payload.paymentMethod || '').trim().toLowerCase();
+    const isCodOrder = !paymentMethodNormalized || paymentMethodNormalized === 'cod' || paymentMethodNormalized === 'cash on delivery';
+    const itemsTotal = items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0), 0);
+    const total = Number((itemsTotal + (isCodOrder ? COD_FEE : 0)).toFixed(2));
 
     if (!supabaseAdmin) {
       const mockOrder = {
         id: `local-${Date.now()}`,
         user_id: userId,
         ...payload,
+        total,
       };
 
       if (userEmail) {
@@ -272,6 +278,14 @@ export const createReturnRequest = async (req, res, next) => {
 
     if (order.status !== 'Delivered') {
       return sendError(res, 400, 'Only delivered orders can be returned');
+    }
+
+    const deliveryReference = order.delivered_at || order.updated_at || order.created_at;
+    if (deliveryReference) {
+      const elapsedDays = (Date.now() - new Date(deliveryReference).getTime()) / (1000 * 60 * 60 * 24);
+      if (Number.isFinite(elapsedDays) && elapsedDays > RETURN_WINDOW_DAYS) {
+        return sendError(res, 400, `Return window of ${RETURN_WINDOW_DAYS} days has expired`);
+      }
     }
 
     const { data: existingRequest, error: existingError } = await supabaseAdmin

@@ -20,11 +20,15 @@ export const AuthProvider = ({ children }) => {
     });
     const hasAutoDetected = useRef(false);
     // ─── Fetch addresses directly from Supabase ───────────────────────────────
-    const fetchAddresses = useCallback(async () => {
+    const fetchAddresses = useCallback(async (knownUser = null) => {
         try {
-            const { data: { user: sessionUser } } = await supabase.auth.getUser();
+            let sessionUser = knownUser;
+            if (!sessionUser) {
+                const { data: { user: authUser } } = await supabase.auth.getUser();
+                sessionUser = authUser;
+            }
             if (!sessionUser)
-                return;
+                return [];
             const { data, error } = await supabase
                 .from('addresses')
                 .select('*')
@@ -32,25 +36,26 @@ export const AuthProvider = ({ children }) => {
                 .order('created_at', { ascending: false });
             if (error) {
                 console.error('Error fetching addresses:', error.message);
-                return;
+                return [];
             }
-            if (data) {
-                setAddresses(data.map((a) => ({
-                    id: a.id,
-                    fullName: a.full_name,
-                    phoneNumber: a.phone_number,
-                    address: a.address,
-                    city: a.city,
-                    state: a.state,
-                    pincode: a.pincode,
-                    landmark: a.landmark || '',
-                    addressType: a.address_type,
-                    is_default: a.is_default,
-                })));
-            }
+            const mapped = (data || []).map((a) => ({
+                id: a.id,
+                fullName: a.full_name,
+                phoneNumber: a.phone_number,
+                address: a.address,
+                city: a.city,
+                state: a.state,
+                pincode: a.pincode,
+                landmark: a.landmark || '',
+                addressType: a.address_type,
+                is_default: a.is_default,
+            }));
+            setAddresses(mapped);
+            return mapped;
         }
         catch (err) {
             console.error('fetchAddresses error:', err);
+            return [];
         }
     }, []);
     const fetchProfile = async (sessionUser) => {
@@ -94,7 +99,7 @@ export const AuthProvider = ({ children }) => {
                 setUser(partialUser);
                 localStorage.setItem('vc_user', JSON.stringify(partialUser));
             }
-            await fetchAddresses();
+            await fetchAddresses(sessionUser);
         }
         catch (err) {
             console.error('fetchProfile error:', err);

@@ -112,3 +112,11 @@ export const getProductStore = async (id) => {
     const payload = await request(`/products/${encodeURIComponent(id)}/store`);
     return payload.data || null;
 };
+export const getStoreCatalog = async (sellerId) => {
+    const payload = await request(`/products/store/${encodeURIComponent(sellerId)}`);
+    const data = payload.data || {};
+    return {
+        store: data.store || null,
+        products: Array.isArray(data.products) ? data.products.map(normalizeProduct) : [],
+    };
+};
