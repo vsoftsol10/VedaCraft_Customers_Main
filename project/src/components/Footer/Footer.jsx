@@ -233,21 +233,13 @@
 // }
 
 import { Phone, Mail, Instagram, Facebook } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import logoImg from '../../assets/products/Vsoft Logo black (1).png';
-import { getCategories } from '../../services/categoryApi';
+import categories from '../../data/categories';
 
 export default function Footer() {
   const { t } = useTranslation();
-  const [categories, setCategories] = useState([]);
-
-  useEffect(() => {
-    getCategories()
-      .then(setCategories)
-      .catch((error) => console.error('Could not load footer categories from Supabase:', error));
-  }, []);
 
   return (
     <footer className="bg-gray-950 text-gray-300">

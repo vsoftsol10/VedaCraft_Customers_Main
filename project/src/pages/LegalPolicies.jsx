@@ -1,21 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Box, Bell, HelpCircle, MapPin } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabase';
 
-const POLICY_TABS = [
-  { type: 'terms_conditions', icon: Box },
-  { type: 'privacy_policy', icon: MapPin },
-  { type: 'cancellation_refund', icon: Bell },
-  { type: 'shipping_policy', icon: HelpCircle },
+const POLICY_TYPES = [
+  'terms_conditions',
+  'privacy_policy',
+  'cancellation_refund',
+  'shipping_policy',
 ];
 
 export default function LegalPolicies() {
   const { t } = useTranslation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const requestedPolicy = searchParams.get('policy');
-  const initialPolicy = POLICY_TABS.some((tab) => tab.type === requestedPolicy)
+  const initialPolicy = POLICY_TYPES.includes(requestedPolicy)
     ? requestedPolicy
     : 'terms_conditions';
   const [activeType, setActiveType] = useState(initialPolicy);
@@ -23,15 +22,10 @@ export default function LegalPolicies() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (POLICY_TABS.some((tab) => tab.type === requestedPolicy)) {
+    if (POLICY_TYPES.includes(requestedPolicy)) {
       setActiveType(requestedPolicy);
     }
   }, [requestedPolicy]);
-
-  const handleSelectPolicy = (type) => {
-    setActiveType(type);
-    setSearchParams({ policy: type });
-  };
 
   useEffect(() => {
     let cancelled = false;
@@ -63,33 +57,9 @@ export default function LegalPolicies() {
 
   return (
     <div className="w-full px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
-      <div className="flex flex-col gap-5 md:flex-row md:items-start">
-        {/* Sidebar */}
-        <aside className="w-full md:w-[292px] flex-shrink-0">
-          <h2 className="mb-3 text-lg font-bold text-gray-950">{t('legal.title')}</h2>
-          <div className="bg-white rounded border border-gray-200 px-2 py-2">
-            {POLICY_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = tab.type === activeType;
-              return (
-                <button
-                  key={tab.type}
-                  onClick={() => handleSelectPolicy(tab.type)}
-                  className={`w-full flex items-center gap-2.5 rounded px-3 py-2.5 text-left text-sm transition-colors
-                    ${isActive
-                      ? 'bg-green-50 text-gray-950 ring-2 ring-green-500'
-                      : 'text-gray-950 hover:bg-gray-50'}`}
-                >
-                  <Icon className="h-3.5 w-3.5 flex-shrink-0 stroke-[1.8]" />
-                  <span>{t(`legal.tabs.${tab.type}`)}</span>
-                </button>
-              );
-            })}
-          </div>
-        </aside>
-
+      <div className="max-w-5xl mx-auto">
         {/* Content */}
-        <main className="min-h-[320px] flex-1 rounded-lg border border-gray-300 bg-white px-4 py-4">
+        <main className="min-h-[320px] rounded-lg border border-gray-300 bg-white px-4 py-4">
           <h1 className="mb-4 text-lg font-bold text-gray-950">
             {t(`legal.pageTitles.${activeType}`)}
           </h1>

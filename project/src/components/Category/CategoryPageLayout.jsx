@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ShoppingBag, SlidersHorizontal, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { getProductsByCategory } from '../../services/productApi';
-import { mapApiProductToProduct, mapLocalProductToProduct } from '../../types/product';
+import { mapApiProductToProduct } from '../../types/product';
 import { useTranslation } from 'react-i18next';
 import { getProductPricing } from '../../utils/pricing';
 import { useAuth } from '../../context/AuthContext';
@@ -40,12 +40,8 @@ export default function CategoryPageLayout({ title, icon: Icon = ShoppingBag, pr
     const pageKey = pageKeyMap[title];
     const displayTitle = pageKey ? t(`pages.${pageKey}.title`, title) : title;
 
-    const normalizeProduct = (product) => {
-        return 'slug' in product && 'stock' in product ? product : mapLocalProductToProduct(product);
-    };
-
-    const [products, setProducts] = useState(() => (initialProducts ? initialProducts.map(normalizeProduct) : []));
-    const [isLoading, setIsLoading] = useState(!initialProducts || initialProducts.length === 0);
+    const [products, setProducts] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
     const [filters, setFilters] = useState({
         subCategories: [],
         discounts: [],
@@ -75,35 +71,11 @@ export default function CategoryPageLayout({ title, icon: Icon = ShoppingBag, pr
                 const apiProducts = response.products || [];
                 const domainApiProducts = apiProducts.map((p) => mapApiProductToProduct(p));
                 if (mounted) {
-                    if (domainApiProducts.length > 0) {
-                        setProducts(domainApiProducts);
-                    } else if (initialProducts && initialProducts.length > 0) {
-                        setProducts(initialProducts.map(normalizeProduct));
-                    }
+                    setProducts(domainApiProducts);
                 }
             } catch (error) {
-                console.warn('Failed to load category products from backend. Using fallback local products:', error);
-                // Fallback: use local allProducts data filtered by category slug
-                try {
-                    const allProducts = await import('../../data/allProducts.js');
-                    const fallbackProducts = allProducts.allProducts.filter(p => {
-                        const mainCat = p.mainCategory || '';
-                        const slug = p.slug || '';
-                        const cat = p.category || '';
-                        const lower = categorySlug.toLowerCase();
-                        return (
-                            mainCat.toLowerCase() === lower ||
-                            slug.toLowerCase() === lower ||
-                            cat.toLowerCase() === lower
-                        );
-                    }).map(mapLocalProductToProduct);
-                    if (mounted) setProducts(fallbackProducts);
-                } catch (fallbackError) {
-                    console.error('Fallback local products also failed:', fallbackError);
-                    if (mounted && initialProducts) {
-                        setProducts(initialProducts.map(normalizeProduct));
-                    }
-                }
+                console.warn('Failed to load category products from backend:', error);
+                if (mounted) setProducts([]);
             } finally {
                 if (mounted) setIsLoading(false);
             }

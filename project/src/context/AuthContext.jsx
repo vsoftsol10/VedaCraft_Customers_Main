@@ -58,7 +58,7 @@ export const AuthProvider = ({ children }) => {
             return [];
         }
     }, []);
-    const fetchProfile = async (sessionUser) => {
+    const fetchProfile = useCallback(async (sessionUser) => {
         try {
             const { data } = await supabase
                 .from('profiles')
@@ -104,7 +104,7 @@ export const AuthProvider = ({ children }) => {
         catch (err) {
             console.error('fetchProfile error:', err);
         }
-    };
+    }, [fetchAddresses]);
     const refreshProfile = async () => {
     const {
         data: { user: sessionUser },
@@ -203,7 +203,7 @@ export const AuthProvider = ({ children }) => {
             }
         });
         return () => subscription.unsubscribe();
-    }, [fetchAddresses]);
+    }, [fetchProfile]);
     const login = (email, name) => {
         const defaultName = name || email.split('@')[0];
         const newUser = {

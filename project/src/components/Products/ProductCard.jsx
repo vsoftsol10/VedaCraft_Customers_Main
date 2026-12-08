@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingCart, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +9,29 @@ import { getProductPricing, isOfferActive } from '../../utils/pricing';
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
   const { t } = useTranslation();
+  const [isHovered, setIsHovered] = useState(false);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  const galleryImages = useMemo(
+    () => Array.from(new Set([product.image, ...(Array.isArray(product.images) ? product.images : [])].filter(Boolean))),
+    [product.image, product.images]
+  );
+
+  useEffect(() => {
+    if (!isHovered || galleryImages.length <= 1) {
+      setActiveImageIndex(0);
+      return undefined;
+    }
+
+    setActiveImageIndex(1);
+    const interval = window.setInterval(() => {
+      setActiveImageIndex((prev) => (prev + 1) % galleryImages.length);
+    }, 1100);
+
+    return () => window.clearInterval(interval);
+  }, [isHovered, galleryImages.length]);
+
+  const currentImage = galleryImages[activeImageIndex] || product.image;
   const pricing = getProductPricing(product);
   const displayPrice = pricing.salePrice;
   const stockValue = product.quantity ?? product.stock;
@@ -20,21 +44,36 @@ export default function ProductCard({ product }) {
 
   return (
     <div
-      className="w-[250px] min-w-[250px] h-[240px] flex-shrink-0 bg-white rounded-[10px] border border-[#EFEFEF] overflow-hidden p-2 flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 group"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className="w-[250px] min-w-[250px] h-[250px] flex-shrink-0 bg-white rounded-[10px] border border-[#EFEFEF] overflow-hidden p-2 flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 group"
       style={{
         boxShadow: '2px 2px 2px 0px rgba(197, 197, 197, 0.1)',
       }}
     >
       {/* Top Image area */}
-      <div className="relative w-full h-[115px] rounded-[8px] overflow-hidden bg-gray-50 flex-shrink-0">
+      <div className="relative w-full h-[150px] rounded-[8px] overflow-hidden bg-gray-50 flex-shrink-0">
         <Link to={`/product/${encodeURIComponent(product.slug || product.id)}`} className="block w-full h-full">
           <img
-            src={product.image}
+            src={currentImage}
             alt={product.name}
-            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-cover object-center group-hover:scale-105 transition-all duration-300"
             loading="lazy"
           />
         </Link>
+
+        {galleryImages.length > 1 && isHovered && (
+          <div className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 rounded-full bg-black/25 px-1.5 py-0.5 backdrop-blur-[2px]">
+            {galleryImages.map((_, idx) => (
+              <span
+                key={idx}
+                className={`h-1.5 rounded-full transition-all duration-200 ${
+                  idx === activeImageIndex ? 'w-3 bg-white' : 'w-1.5 bg-white/60'
+                }`}
+              />
+            ))}
+          </div>
+        )}
 
         <div className="absolute top-1.5 right-1.5 z-20">
           <WishlistButton product={product} />
@@ -53,7 +92,7 @@ export default function ProductCard({ product }) {
       </div>
 
       {/* Product Content */}
-      <div className="flex flex-col flex-1 justify-between pt-1">
+      <div className="flex flex-col flex-1 justify-between pt-1.5">
         <div>
           <Link to={`/product/${encodeURIComponent(product.slug || product.id)}`} className="hover:text-green-600 transition-colors">
             <h3 className="text-[12px] font-semibold text-gray-900 leading-tight truncate" title={product.name}>

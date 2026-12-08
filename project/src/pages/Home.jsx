@@ -4,23 +4,16 @@ import HeroBanner from '../components/Hero/HeroBanner';
 import CategorySection from '../components/Categories/CategorySection';
 import ProductSection from '../components/Products/ProductSection';
 import { useTranslation } from 'react-i18next';
-import { allProducts } from '../data/allProducts';
-import { mapLocalProductToProduct, mapApiProductToProduct } from '../types/product';
+import { mapApiProductToProduct } from '../types/product';
 import { getProducts } from '../services/productApi';
 import { useAuth } from '../context/AuthContext';
 
 export default function Home() {
     const { t } = useTranslation();
     const { selectedLocation } = useAuth();
-    const [bestSellers, setBestSellers] = useState(() =>
-        allProducts.filter((product) => product.section === 'bestsellers').map(mapLocalProductToProduct)
-    );
-    const [newArrivals, setNewArrivals] = useState(() =>
-        allProducts.filter((product) => product.section === 'newarrivals').map(mapLocalProductToProduct)
-    );
-    const [trending, setTrending] = useState(() =>
-        allProducts.filter((product) => product.section === 'trending').map(mapLocalProductToProduct)
-    );
+    const [bestSellers, setBestSellers] = useState([]);
+    const [newArrivals, setNewArrivals] = useState([]);
+    const [trending, setTrending] = useState([]);
     const [subscribeEmail, setSubscribeEmail] = useState('');
     const [subscribed, setSubscribed] = useState(false);
 
@@ -44,10 +37,17 @@ export default function Home() {
                     setBestSellers(domainApiProducts.slice(0, 10));
                     setNewArrivals(domainApiProducts.slice(10, 20).length ? domainApiProducts.slice(10, 20) : domainApiProducts.slice(0, 10));
                     setTrending(domainApiProducts.slice(20, 30).length ? domainApiProducts.slice(20, 30) : domainApiProducts.slice(0, 10));
+                } else {
+                    setBestSellers([]);
+                    setNewArrivals([]);
+                    setTrending([]);
                 }
             }
             catch (error) {
-                console.warn('Backend products API unavailable. Using fallback local products:', error);
+                console.warn('Backend products API unavailable:', error);
+                setBestSellers([]);
+                setNewArrivals([]);
+                setTrending([]);
             }
         };
         fetchBackendProducts();

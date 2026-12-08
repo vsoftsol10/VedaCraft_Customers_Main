@@ -2,32 +2,9 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { searchProducts } from '../services/productApi';
-import { allProducts } from '../data/allProducts';
 import ProductCard from '../components/Products/ProductCard';
 import { mapApiProductToProduct } from '../types/product';
 import { useAuth } from '../context/AuthContext';
-
-const getProductDescriptionKeywords = (p) => {
-    if (p.mainCategory.toLowerCase() === 'eco') {
-        return 'eco-friendly sustainable biodegradable plastic-free natural materials organic zero waste';
-    }
-    if (p.mainCategory.toLowerCase() === 'wellness') {
-        return 'wellness healthy organic ingredients therapeutic natural healing relaxation self care';
-    }
-    if (p.mainCategory.toLowerCase() === 'food') {
-        return 'organic food hand-processed traditional recipe healthy grains pure ingredients nutritional';
-    }
-    if (p.mainCategory.toLowerCase() === 'craft') {
-        return 'handcrafted rural artisans traditional art heritage home decor eco-friendly crafts';
-    }
-    if (p.mainCategory.toLowerCase() === 'fashion') {
-        return 'natural fiber organic cotton hand-spun handloom fabric sustainable fashion breathable';
-    }
-    if (p.mainCategory.toLowerCase() === 'decor items' || p.mainCategory.toLowerCase() === 'decor') {
-        return 'handcrafted home decor wall hanging candle holder elegant aesthetic artistic ornaments';
-    }
-    return '';
-};
 
 export default function SearchResultsPage() {
     const { t } = useTranslation();
@@ -54,28 +31,9 @@ export default function SearchResultsPage() {
                 }
             }
             catch (error) {
-                console.warn('Backend search API failed, falling back to local search:', error);
+                console.warn('Backend search API failed:', error);
                 if (mounted) {
-                    // Local Search fallback (identical to original logic)
-                    const lowerQuery = query.toLowerCase();
-                    const filtered = allProducts.filter(p => {
-                        const descKeywords = getProductDescriptionKeywords(p);
-                        return (p.name.toLowerCase().includes(lowerQuery) ||
-                            p.category.toLowerCase().includes(lowerQuery) ||
-                            p.mainCategory.toLowerCase().includes(lowerQuery) ||
-                            descKeywords.toLowerCase().includes(lowerQuery));
-                    });
-                    setResults(filtered.map((p) => ({
-                        ...p,
-                        slug: p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
-                        stock: 20,
-                        images: [p.image],
-                        totalReviews: 0,
-                        specifications: {},
-                        isFeatured: false,
-                        createdAt: new Date().toISOString(),
-                        updatedAt: new Date().toISOString(),
-                    })));
+                    setResults([]);
                 }
             }
             finally {

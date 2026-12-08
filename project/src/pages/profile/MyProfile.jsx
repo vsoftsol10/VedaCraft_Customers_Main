@@ -71,7 +71,7 @@ export default function MyProfile() {
             setDraft(newFormData);
             setProfilePhoto(user?.avatar_url || null);
         }
-    }, [user]);
+    }, [user, formData.location]);
     const handleEdit = () => {
         setDraft({ ...formData });
         setIsEditing(true);

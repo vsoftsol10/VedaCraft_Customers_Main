@@ -61,7 +61,7 @@
 
 import { useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { User, ShoppingBag, Bell, MapPin, HelpCircle, LogOut, Leaf, Ruler, Menu, X } from 'lucide-react';
+import { User, ShoppingBag, MapPin, HelpCircle, LogOut, Leaf, Ruler, Menu, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 
@@ -70,7 +70,6 @@ const sidebarItems = [
     { labelKey: 'profile.sidebar.myOrders', to: '/profile/orders', icon: ShoppingBag },
     { labelKey: 'profile.sidebar.mySizeProfile', to: '/profile/size-profile', icon: Ruler },
     // { labelKey: 'profile.sidebar.myEcoImpact', to: '/profile/eco-impact', icon: Leaf },
-    { labelKey: 'profile.sidebar.notifications', to: '/profile/notifications', icon: Bell },
     { labelKey: 'profile.sidebar.address', to: '/profile/address', icon: MapPin },
     { labelKey: 'profile.sidebar.helpSupport', to: '/profile/help', icon: HelpCircle },
 ];

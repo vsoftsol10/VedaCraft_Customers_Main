@@ -282,8 +282,8 @@
 // }
 
 import { useState, useRef, useEffect } from 'react';
-import { User, ShoppingCart, Heart, Bell } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { User, ShoppingCart, Heart, Bell, CheckCheck, Package, Truck, Tag, Gift, Info } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import logoImg from '../../assets/products/Vsoft Logo black cropped.png';
 import LocationSelector from './LocationSelector';
@@ -293,31 +293,89 @@ import { useWishlist } from '../../context/WishlistContext';
 import LanguageSelector from './LanguageSelector';
 import { useAuth } from '../../context/AuthContext';
 import { useNotifications } from '../../context/NotificationContext';
+const formatCompactTimeAgo = (isoDate) => {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return '';
+  const diffMs = Date.now() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays < 30) return `${diffDays}d ago`;
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+};
+
+const iconForNotification = (type) => {
+  switch (type) {
+    case 'order':
+      return Truck;
+    case 'offer':
+      return Tag;
+    case 'referral':
+      return Gift;
+    case 'system':
+      return Info;
+    default:
+      return Package;
+  }
+};
+
 export default function Header() {
   const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { items, isOpen: cartOpen, toggleCart } = useCart();
- 
-  const { user, logout } = useAuth();
+
+  const { user, session, authReady, logout } = useAuth();
   const { items: wishlistItems } = useWishlist();
-  const { unreadCount } = useNotifications();
+  const {
+    notifications,
+    loading: notificationsLoading,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+  } = useNotifications();
   const wishlistCount = wishlistItems.length;
   const cartCount = items.reduce((acc, item) => acc + item.quantity, 0);
 
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const profileRef = useRef(null);
+  const notificationsRef = useRef(null);
+
+  useEffect(() => {
+    const isLoginPage = location.pathname === '/login';
+    const isProfileCompletionPage = location.pathname === '/profile-completion';
+    setProfileOpen(Boolean(authReady && !session?.user && !isLoginPage && !isProfileCompletionPage));
+  }, [authReady, session?.user, location.pathname]);
 
   useEffect(() => {
     function handleClickOutside(e) {
       if (profileRef.current && !profileRef.current.contains(e.target)) {
         setProfileOpen(false);
       }
+      if (notificationsRef.current && !notificationsRef.current.contains(e.target)) {
+        setNotificationsOpen(false);
+      }
+    }
+    function handleEscape(e) {
+      if (e.key === 'Escape') {
+        setProfileOpen(false);
+        setNotificationsOpen(false);
+      }
     }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   return (
-    <header className="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
+    <header className="bg-white border-b border-gray-200 shadow-sm">
       <div className="w-full px-3 sm:px-6 lg:px-8 xl:px-12 py-2 sm:py-3">
         <div className="flex flex-wrap items-center justify-between gap-y-2 md:flex-nowrap md:gap-4 w-full">
 
@@ -349,16 +407,33 @@ export default function Header() {
             </div>
 
             {/* Profile / Login */}
-            {!user ? (
-              <Link
-                to="/login"
-                className="flex flex-col items-center gap-0.5 text-gray-600 hover:text-green-600 transition-colors"
-              >
-                <User className="w-5 h-5 sm:w-[22px] sm:h-[22px]" />
-                <span className="text-[10px] font-medium hidden md:block">
-                  {t('header.profile')}
-                </span>
-              </Link>
+            {!session?.user ? (
+              <div className="relative" ref={profileRef}>
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen((open) => !open)}
+                  className="flex flex-col items-center gap-0.5 text-gray-600 transition-colors hover:text-green-600"
+                  aria-expanded={profileOpen}
+                  aria-label="Login"
+                >
+                  <User className="w-5 h-5 sm:w-[22px] sm:h-[22px]" />
+                  <span className="text-[10px] font-medium hidden md:block">
+                    {t('header.profile')}
+                  </span>
+                </button>
+                {profileOpen && (
+                  <div className="login-nudge absolute left-1/2 top-full z-50 mt-2 -translate-x-1/2 rounded-md bg-[#1B5E20] px-6 py-2 text-center text-sm font-semibold text-white shadow-lg">
+                    <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 bg-[#1B5E20]" />
+                    <Link
+                      to="/login"
+                      onClick={() => setProfileOpen(false)}
+                      className="relative block whitespace-nowrap"
+                    >
+                      Login
+                    </Link>
+                  </div>
+                )}
+              </div>
             ) : (
               <div className="relative" ref={profileRef}>
                 <button
@@ -443,25 +518,133 @@ export default function Header() {
               <span className="text-[10px] font-medium hidden md:block">{t('header.wishlist')}</span>
             </Link>
 
-            {/* Notifications */}
-                       {/* Notifications */}
-            <Link
-              to="/profile/notifications"
-              className="flex flex-col items-center gap-0.5 text-gray-600 hover:text-green-600 transition-colors"
-              aria-label={t('profile.sidebar.notifications')}
-            >
-              <div className="relative flex items-center justify-center">
-                <Bell className="w-5 h-5 sm:w-[22px] sm:h-[22px]" />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-2 bg-red-500 text-white text-[9px] font-bold min-w-[16px] h-4 px-0.5 rounded-full flex items-center justify-center">
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
-                )}
-              </div>
-              <span className="text-[10px] font-medium hidden md:block">
-                {t('profile.sidebar.notifications')}
-              </span>
-            </Link>
+            {/* Notifications Dropdown */}
+            <div className="relative" ref={notificationsRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setNotificationsOpen((prev) => !prev);
+                  setProfileOpen(false);
+                }}
+                className="flex flex-col items-center gap-0.5 text-gray-600 hover:text-green-600 transition-colors"
+                aria-label={t('profile.sidebar.notifications')}
+                aria-expanded={notificationsOpen}
+              >
+                <div className="relative flex items-center justify-center">
+                  <Bell className="w-5 h-5 sm:w-[22px] sm:h-[22px]" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2 bg-red-500 text-white text-[9px] font-bold min-w-[16px] h-4 px-0.5 rounded-full flex items-center justify-center">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-medium hidden md:block">
+                  {t('profile.sidebar.notifications')}
+                </span>
+              </button>
+
+              {notificationsOpen && (
+                <div className="absolute right-0 mt-3 w-[320px] sm:w-[370px] rounded-xl border border-gray-200 bg-white shadow-xl z-50 overflow-hidden">
+                  <div className="flex items-start justify-between px-4 py-3 border-b border-gray-100">
+                    <div>
+                      <h3 className="text-sm font-bold text-gray-900">
+                        {t('notifications.title', 'Notifications')}
+                      </h3>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {unreadCount} unread
+                      </p>
+                    </div>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void markAllAsRead()}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#1B5E20] hover:underline"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        {t('notifications.markAllAsRead', 'Mark all read')}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-[360px] overflow-y-auto divide-y divide-gray-100">
+                    {!user ? (
+                      <div className="px-4 py-8 text-center">
+                        <p className="text-xs text-gray-500 mb-3">
+                          Sign in to view your notifications.
+                        </p>
+                        <Link
+                          to="/login"
+                          onClick={() => setNotificationsOpen(false)}
+                          className="inline-block rounded-md bg-[#1B5E20] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#144718]"
+                        >
+                          Login
+                        </Link>
+                      </div>
+                    ) : notificationsLoading && notifications.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-xs text-gray-500">
+                        Loading notifications...
+                      </div>
+                    ) : notifications.length === 0 ? (
+                      <div className="px-4 py-8 text-center">
+                        <Bell className="w-7 h-7 text-gray-300 mx-auto mb-2" />
+                        <p className="text-xs text-gray-500">
+                          {t('notifications.empty', 'No notifications yet.')}
+                        </p>
+                      </div>
+                    ) : (
+                      notifications.map((n) => {
+                        const Icon = iconForNotification(n.type);
+                        const isUnread = !n.is_read;
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              if (isUnread) void markAsRead(n.id);
+                              setNotificationsOpen(false);
+                              if (n.order_id) {
+                                navigate(`/profile/orders/${n.order_id}`);
+                              }
+                            }}
+                            className={`w-full text-left flex items-start gap-3 px-4 py-3 transition-colors ${
+                              isUnread
+                                ? 'bg-[#eef8ec]/75 hover:bg-[#e5f4e2]'
+                                : 'bg-white hover:bg-gray-50'
+                            }`}
+                          >
+                            <div
+                              className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${
+                                isUnread ? 'text-[#1B5E20]' : 'text-gray-400'
+                              }`}
+                            >
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="text-xs sm:text-sm font-semibold text-gray-900 truncate">
+                                  {n.title}
+                                </p>
+                                <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                                  <span className="text-[11px] text-gray-400 whitespace-nowrap">
+                                    {formatCompactTimeAgo(n.created_at)}
+                                  </span>
+                                  {isUnread && (
+                                    <span className="w-2 h-2 rounded-full bg-[#2d8f3a]" />
+                                  )}
+                                </div>
+                              </div>
+                              <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">
+                                {n.message}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Search Bar — own full-width row on mobile/tablet, inline on desktop */}

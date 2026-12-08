@@ -8,7 +8,7 @@
   #root {
     width: 100%;
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 }
 
@@ -19,5 +19,28 @@
   }
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+  .login-nudge {
+    animation: loginNudge 260ms ease-in-out;
+  }
+  .animate-search-slide {
+    animation: searchSlideUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes loginNudge {
+  0%, 100% { transform: translateX(-50%); }
+  25% { transform: translateX(calc(-50% - 2px)); }
+  75% { transform: translateX(calc(-50% + 2px)); }
+}
+
+@keyframes searchSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

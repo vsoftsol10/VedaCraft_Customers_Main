@@ -658,13 +658,16 @@ export default function ProductDetailsPage() {
         d.setDate(d.getDate() + 7);
         return d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
     })();
+    const productId = product?.id;
+    const productQuantity = product?.quantity;
+    const productStock = product?.stock;
     useEffect(() => {
-        if (!product)
+        if (!productId)
             return;
-        const stockQuantity = Number(product.quantity ?? product.stock ?? 0);
+        const stockQuantity = Number(productQuantity ?? productStock ?? 0);
         setQuantity((currentQuantity) => stockQuantity > 0 ? Math.min(currentQuantity, stockQuantity) : 1);
         setSelectedImageIndex(0);
-    }, [product?.id, product?.quantity, product?.stock]);
+    }, [productId, productQuantity, productStock]);
     if (loading) {
         return (<div className="min-h-screen flex items-center justify-center bg-gray-50 text-gray-800">
         <p className="text-gray-500 font-medium">{t('productDetail.loading', 'Loading product...')}</p>

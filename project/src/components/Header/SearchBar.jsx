@@ -2,33 +2,10 @@ import { Search, Mic, Loader2, AlertCircle, Clock, X } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { allProducts } from '../../data/allProducts';
-import { searchProducts } from '../../services/productApi';
+import { getProducts, searchProducts } from '../../services/productApi';
 import { fetchRecentSearches, saveRecentSearch, deleteRecentSearch, clearRecentSearches, } from '../../services/recentSearchApi';
 import { useAuth } from '../../context/AuthContext';
-import { mapApiProductToProduct, mapLocalProductToProduct } from '../../types/product';
-// Helper to get description keywords for searching product descriptions
-const getProductDescriptionKeywords = (p) => {
-    if (p.mainCategory.toLowerCase() === 'eco') {
-        return 'eco-friendly sustainable biodegradable plastic-free natural materials organic zero waste';
-    }
-    if (p.mainCategory.toLowerCase() === 'wellness') {
-        return 'wellness healthy organic ingredients therapeutic natural healing relaxation self care';
-    }
-    if (p.mainCategory.toLowerCase() === 'food') {
-        return 'organic food hand-processed traditional recipe healthy grains pure ingredients nutritional';
-    }
-    if (p.mainCategory.toLowerCase() === 'craft') {
-        return 'handcrafted rural artisans traditional art heritage home decor eco-friendly crafts';
-    }
-    if (p.mainCategory.toLowerCase() === 'fashion') {
-        return 'natural fiber organic cotton hand-spun handloom fabric sustainable fashion breathable';
-    }
-    if (p.mainCategory.toLowerCase() === 'decor items' || p.mainCategory.toLowerCase() === 'decor') {
-        return 'handcrafted home decor wall hanging candle holder elegant aesthetic artistic ornaments';
-    }
-    return '';
-};
+import { mapApiProductToProduct } from '../../types/product';
 // Map website language to SpeechRecognition locale
 const speechLocales = {
     en: 'en-IN',
@@ -47,11 +24,42 @@ export default function SearchBar() {
     const [isSearching, setIsSearching] = useState(false);
     // In-memory only — no localStorage. For logged-in users, synced with backend.
     const [recentSearches, setRecentSearches] = useState([]);
+    const [placeholderProducts, setPlaceholderProducts] = useState([]);
+    const [placeholderIndex, setPlaceholderIndex] = useState(0);
     const dropdownRef = useRef(null);
     const recognitionRef = useRef(null);
     const navigate = useNavigate();
     const { t, i18n } = useTranslation();
     const { user } = useAuth();
+    // Load live product names for animated search placeholder
+    useEffect(() => {
+        let mounted = true;
+        getProducts({ limit: 30 })
+            .then((res) => {
+                if (!mounted) return;
+                const names = (res?.products || []).map((p) => p.name).filter(Boolean);
+                if (names.length > 0) {
+                    setPlaceholderProducts(names);
+                    setPlaceholderIndex(0);
+                }
+            })
+            .catch(() => {
+                // Keep local fallback product names
+            });
+        return () => {
+            mounted = false;
+        };
+    }, []);
+    // Cycle through product names in the search bar placeholder
+    useEffect(() => {
+        if (query.trim() !== '' || placeholderProducts.length <= 1) {
+            return undefined;
+        }
+        const timer = window.setInterval(() => {
+            setPlaceholderIndex((prev) => (prev + 1) % placeholderProducts.length);
+        }, 2500);
+        return () => window.clearInterval(timer);
+    }, [query, placeholderProducts]);
     // Close dropdown on click outside
     useEffect(() => {
         function handleClickOutside(event) {
@@ -125,16 +133,6 @@ export default function SearchBar() {
         persistRecentSearch(term);
         navigate(`/search?q=${encodeURIComponent(term)}`);
     };
-    const getLocalResults = (term) => {
-        const lowerQuery = term.toLowerCase();
-        return allProducts.filter(p => {
-            const descKeywords = getProductDescriptionKeywords(p);
-            return (p.name.toLowerCase().includes(lowerQuery) ||
-                p.category.toLowerCase().includes(lowerQuery) ||
-                p.mainCategory.toLowerCase().includes(lowerQuery) ||
-                descKeywords.toLowerCase().includes(lowerQuery));
-        }).slice(0, 8).map(mapLocalProductToProduct);
-    };
     useEffect(() => {
         const term = query.trim();
         let mounted = true;
@@ -147,7 +145,6 @@ export default function SearchBar() {
             };
         }
 
-        setSearchResults(getLocalResults(term));
         setIsSearching(true);
 
         const timer = window.setTimeout(() => {
@@ -156,12 +153,12 @@ export default function SearchBar() {
                     if (!mounted)
                         return;
                     const mapped = (response.products || []).map((product) => mapApiProductToProduct(product));
-                    setSearchResults(mapped.length > 0 ? mapped : getLocalResults(term));
+                    setSearchResults(mapped);
                 })
                 .catch((error) => {
-                    console.warn('Header product search failed, using local results:', error);
+                    console.warn('Header product search failed:', error);
                     if (mounted)
-                        setSearchResults(getLocalResults(term));
+                        setSearchResults([]);
                 })
                 .finally(() => {
                     if (mounted)
@@ -257,7 +254,31 @@ export default function SearchBar() {
     return (<div className="order-3 w-full min-w-0 flex-1 md:order-none md:w-auto md:max-w-2xl relative" ref={dropdownRef}>
       <div className="flex items-center bg-white border border-gray-300 rounded-full px-4 py-2 shadow-sm hover:border-green-400 focus-within:border-green-500 focus-within:ring-2 focus-within:ring-green-100 transition-all">
         <Search className="w-4 h-4 text-gray-400 flex-shrink-0 mr-2"/>
-        <input type="text" value={query} onChange={handleInputChange} onKeyDown={handleKeyDown} onFocus={handleFocus} placeholder={t('search.placeholder')} className="min-w-0 flex-1 outline-none text-sm text-gray-700 bg-transparent placeholder-gray-400"/>
+        <div className="relative flex-1 min-w-0 flex items-center">
+          <input
+            type="text"
+            value={query}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+            onFocus={handleFocus}
+            aria-label={t('search.placeholder')}
+            className="w-full min-w-0 outline-none text-sm text-gray-700 bg-transparent"
+          />
+          {query === '' && (
+            <span className="pointer-events-none absolute inset-0 flex items-center overflow-hidden text-sm text-gray-400 select-none">
+              {placeholderProducts.length > 0 ? (
+                <>
+                  <span className="shrink-0 mr-1">Search</span>
+                  <span key={placeholderIndex} className="animate-search-slide truncate font-medium text-gray-500">
+                    &ldquo;{placeholderProducts[placeholderIndex]}&rdquo;
+                  </span>
+                </>
+              ) : (
+                <span className="truncate">{t('search.placeholder')}</span>
+              )}
+            </span>
+          )}
+        </div>
 
         {/* Voice Search Microphone Button */}
         <button onClick={toggleVoiceSearch} className={`relative flex-shrink-0 ml-2 p-1.5 rounded-full transition-all duration-300 ${voiceState === 'listening'

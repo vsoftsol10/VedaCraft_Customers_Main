@@ -138,8 +138,23 @@ export const getProducts = async (filters) => {
   }
   let query = getProductClient().from('seller_products').select(PRODUCT_COLUMNS, { count: 'exact' });
   query = applyCatalogVisibility(applyFilters(query, filters), sellersToQuery).order(sortColumn(filters.sortBy), { ascending: filters.sortOrder === 'asc' }).range(from, to);
-  const { data, error, count } = await query;
+  let { data, error, count } = await query;
   if (error) throw new AppError(error.message, 500);
+  // If location-matched sellers have no active products at all, fall back to all active sellers.
+  if ((!data || data.length === 0) && sellersToQuery !== activeSellerIds && activeSellerIds.length > 0) {
+    const { count: locationProductCount } = await applyCatalogVisibility(
+      getProductClient().from('seller_products').select('id', { count: 'exact', head: true }),
+      sellersToQuery
+    );
+    if (!locationProductCount) {
+      let fallbackQuery = getProductClient().from('seller_products').select(PRODUCT_COLUMNS, { count: 'exact' });
+      fallbackQuery = applyCatalogVisibility(applyFilters(fallbackQuery, filters), activeSellerIds).order(sortColumn(filters.sortBy), { ascending: filters.sortOrder === 'asc' }).range(from, to);
+      const fallbackRes = await fallbackQuery;
+      if (fallbackRes.error) throw new AppError(fallbackRes.error.message, 500);
+      data = fallbackRes.data;
+      count = fallbackRes.count;
+    }
+  }
   let offersByProductId = new Map();
   try { offersByProductId = await getActiveOffersByProductId(data || []); }
   catch (offerError) { console.warn('Failed to load active offers:', offerError.message); }

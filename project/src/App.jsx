@@ -64,8 +64,10 @@ function App() {
 
             <CartProvider>
           <div className="min-h-screen bg-gray-50 flex flex-col">
-            <Header />
-            <Navbar />
+            <div className="sticky top-0 z-50">
+              <Header />
+              <Navbar />
+            </div>
             <div className="flex-1 ">
               <Routes>
                 <Route path="/login" element={<LoginPage />}/>

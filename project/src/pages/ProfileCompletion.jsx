@@ -35,7 +35,7 @@ export default function ProfileCompletion() {
                 phoneNumber: user.phone_number || prev.phoneNumber,
             }));
         }
-    }, [user]);
+    }, [user, formData.fullName]);
     const handleChange = (e) => {
         setFormData(prev => ({
             ...prev,
