@@ -41,6 +41,11 @@ ALTER TABLE public.orders ALTER COLUMN user_id TYPE text USING user_id::text;
 ALTER TABLE public.orders ALTER COLUMN user_id SET DEFAULT 'guest';
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS delivered_at timestamptz;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS status_history jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS razorpay_payment_id text;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS razorpay_order_id text;
+CREATE UNIQUE INDEX IF NOT EXISTS orders_razorpay_payment_id_key
+  ON public.orders (razorpay_payment_id)
+  WHERE razorpay_payment_id IS NOT NULL;
 
 -- Existing orders do not have milestone timestamps. Preserve the current
 -- status change time so their active timeline step is accurate immediately.

@@ -6,29 +6,17 @@ import {
   restoreStockForItems,
 } from '../services/inventoryService.js';
 import { createOrderNotification } from '../services/notificationService.js';
-import { getProductDtosByIds } from '../services/productService.js';
+import {
+  calculateOrderTotal,
+  resolveOrderItems,
+} from '../services/orderPricingService.js';
 
 const getUserId = (req) => req.user?.id || 'guest';
 const getUserEmail = (req) => req.user?.email || '';
 const getUserName = (req) =>
   req.user?.user_metadata?.full_name || req.user?.email?.split('@')[0] || '';
 const SHIPPED_STATUSES = new Set(['Shipped', 'In Transit', 'Out for Delivery', 'Delivered']);
-const COD_FEE = 10;
 const RETURN_WINDOW_DAYS = 7;
-
-const resolveOrderItems = async (items = []) => {
-  const requestedItems = Array.isArray(items) ? items : [];
-  const productsById = await getProductDtosByIds(requestedItems.map((item) => item?.id));
-  return requestedItems.map((item) => {
-    const product = productsById.get(String(item?.id));
-    if (!product) return item;
-    const activeOffer = product.active_offer || null;
-    const basePrice = Number(product.selling_price ?? product.price ?? 0);
-    const price = Number(Math.max(0, basePrice - Number(activeOffer?.discountAmount || 0)).toFixed(2));
-    return { ...item, name: product.name, image: product.image, category: product.category, price,
-      originalPrice: Number(product.mrp ?? basePrice), activeOffer, offer: activeOffer || product.offer };
-  });
-};
 
 const ORDER_STATUS_NOTIFICATION_COPY = {
   Paid: {
@@ -94,14 +82,16 @@ export const getOrders = async (req, res, next) => {
 export const createOrder = async (req, res, next) => {
   try {
     const payload = req.body || {};
+    if (!Array.isArray(payload.items) || payload.items.length === 0) {
+      return sendError(res, 400, 'Order items are required');
+    }
     const userId = getUserId(req);
     const userEmail = getUserEmail(req);
     const userName = getUserName(req);
-    const items = supabaseAdmin ? await resolveOrderItems(payload.items) : (Array.isArray(payload.items) ? payload.items : []);
+    const items = supabaseAdmin ? await resolveOrderItems(payload.items) : payload.items;
     const paymentMethodNormalized = String(payload.paymentMethod || '').trim().toLowerCase();
     const isCodOrder = !paymentMethodNormalized || paymentMethodNormalized === 'cod' || paymentMethodNormalized === 'cash on delivery';
-    const itemsTotal = items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0), 0);
-    const total = Number((itemsTotal + (isCodOrder ? COD_FEE : 0)).toFixed(2));
+    const total = calculateOrderTotal(items, { includeCodFee: isCodOrder });
 
     if (!supabaseAdmin) {
       const mockOrder = {

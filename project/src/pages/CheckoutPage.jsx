@@ -13,6 +13,8 @@ import {
     CreditCard,
     Landmark,
     CheckCircle2,
+    ShoppingBag,
+    Loader2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -78,7 +80,7 @@ export default function CheckoutPage() {
     const { t } = useTranslation();
     const location = useLocation();
     const navigate = useNavigate();
-    const { items, clearCart } = useCart();
+    const { items, isLoading: isCartLoading, clearCart } = useCart();
     const {
         user,
         addresses,
@@ -118,9 +120,6 @@ export default function CheckoutPage() {
         return addresses.find((a) => a.is_default)?.id || (addresses.length > 0 ? addresses[0].id : '');
     });
     const [selectedPayment, setSelectedPayment] = useState('cod');
-    const [cardNumber, setCardNumber] = useState('');
-    const [expiryDate, setExpiryDate] = useState('');
-    const [cvv, setCvv] = useState('');
     const [isAddressDrawerOpen, setIsAddressDrawerOpen] = useState(false);
     const [editingAddress, setEditingAddress] = useState(null);
     const [openMenuId, setOpenMenuId] = useState(null);
@@ -330,11 +329,23 @@ export default function CheckoutPage() {
                         'Content-Type': 'application/json',
                         Authorization: `Bearer ${token}`,
                     },
-                    body: JSON.stringify({ amount: youPay }),
+                    body: JSON.stringify({ items: checkoutItems, amount: youPay }),
                 });
-                const data = await res.json();
-                if (!data.success) {
-                    alert(t('checkout.paymentInitiateFailed', 'Could not initiate payment.'));
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    alert(data.message || t('checkout.paymentInitiateFailed', 'Could not initiate payment.'));
+                    return;
+                }
+                if (data.data?.is_mock) {
+                    await finalizeOrder(token, youPay, totalItems, firstProduct, {
+                        razorpay_payment_id: `mock_pay_${Date.now()}`,
+                        razorpay_order_id: data.data.id,
+                        razorpay_signature: 'mock_signature',
+                    });
+                    return;
+                }
+                if (!data.data?.key_id) {
+                    alert(t('checkout.paymentGatewayUnavailable', 'Online payment gateway is not configured. Please choose Cash on Delivery.'));
                     return;
                 }
                 const isLoaded = await loadScript('https://checkout.razorpay.com/v1/checkout.js');
@@ -343,7 +354,7 @@ export default function CheckoutPage() {
                     return;
                 }
                 const options = {
-                    key: data.data.key_id || 'rzp_test_your_key_id',
+                    key: data.data.key_id,
                     amount: data.data.amount,
                     currency: data.data.currency,
                     name: 'VedaCraft',
@@ -407,6 +418,43 @@ export default function CheckoutPage() {
                             {t('checkout.continueShopping', 'Continue Shopping')}
                         </Link>
                     </div>
+                </div>
+            </div>
+        );
+    }
+
+    if (!isBuyNow && isCartLoading && checkoutItems.length === 0) {
+        return (
+            <div className="min-h-screen bg-gray-50 flex items-center justify-center py-16 px-4">
+                <div className="flex flex-col items-center gap-3 text-gray-600">
+                    <Loader2 className="w-8 h-8 animate-spin text-[#2E7D32]" />
+                    <p className="text-sm font-medium">
+                        {t('cart.loading', 'Loading cart...')}
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
+    if (checkoutItems.length === 0) {
+        return (
+            <div className="min-h-screen bg-gray-50 flex items-center justify-center py-16">
+                <div className="text-center max-w-md mx-auto px-4">
+                    <div className="w-20 h-20 bg-[#F1F8E9] rounded-full flex items-center justify-center mx-auto mb-6">
+                        <ShoppingBag className="w-10 h-10 text-[#2E7D32]" />
+                    </div>
+                    <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                        {t('checkout.noItems', 'No items to checkout')}
+                    </h2>
+                    <p className="text-gray-500 mb-8 text-sm sm:text-base">
+                        {t('checkout.noItemsDesc', 'Add items to your cart or use Buy Now to proceed.')}
+                    </p>
+                    <Link
+                        to="/"
+                        className="inline-block bg-[#2E7D32] hover:bg-[#1B5E20] text-white px-8 py-3 rounded-lg font-semibold transition-colors shadow-sm"
+                    >
+                        {t('checkout.continueShopping', 'Continue Shopping')}
+                    </Link>
                 </div>
             </div>
         );
@@ -495,108 +543,36 @@ export default function CheckoutPage() {
 
                         {/* Middle Column: Active Payment Box */}
                         <div className="lg:col-span-4 lg:mt-8">
-                            {selectedPayment === 'card' ? (
-                                <div className="bg-white border border-gray-200 rounded-lg p-4">
-                                    <h3 className="text-sm font-bold text-gray-900 mb-3">
-                                        Enter Card details
-                                    </h3>
-
-                                    <div className="mb-3">
-                                        <label className="block text-xs text-gray-800 mb-1.5">
-                                            Card number
-                                        </label>
-                                        <div className="flex items-center border border-gray-300 rounded-md px-3 py-2.5 bg-white focus-within:border-green-600">
-                                            <input
-                                                type="text"
-                                                inputMode="numeric"
-                                                maxLength={19}
-                                                value={cardNumber}
-                                                onChange={(e) => {
-                                                    const digits = e.target.value.replace(/\D/g, '').slice(0, 16);
-                                                    setCardNumber(digits.replace(/(.{4})/g, '$1 ').trim());
-                                                }}
-                                                placeholder="XXXX XXXX XXXX XXXX"
-                                                className="w-full text-xs text-gray-800 placeholder-gray-400 focus:outline-none bg-transparent"
-                                            />
-                                            <CreditCard className="w-5 h-5 text-gray-700 flex-shrink-0 ml-2" />
-                                        </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-3 mb-4">
-                                        <div>
-                                            <label className="block text-xs text-gray-800 mb-1.5">
-                                                Expiry date
-                                            </label>
-                                            <input
-                                                type="text"
-                                                inputMode="numeric"
-                                                maxLength={7}
-                                                value={expiryDate}
-                                                onChange={(e) => {
-                                                    const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
-                                                    setExpiryDate(digits.length > 2 ? `${digits.slice(0, 2)} / ${digits.slice(2)}` : digits);
-                                                }}
-                                                placeholder="MM / YY"
-                                                className="w-full border border-gray-300 rounded-md px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:border-green-600"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs text-gray-800 mb-1.5">
-                                                CVV
-                                            </label>
-                                            <input
-                                                type="password"
-                                                inputMode="numeric"
-                                                maxLength={4}
-                                                value={cvv}
-                                                onChange={(e) => setCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                                                placeholder="123"
-                                                className="w-full border border-gray-300 rounded-md px-3 py-2 text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:border-green-600"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        disabled={isPlacingOrder || isDeliveryBlocked || hasOutOfStockItem}
-                                        onClick={handlePlaceOrder}
-                                        className="w-full bg-[#F7C61F] hover:bg-[#E5B515] text-gray-900 font-semibold py-2.5 rounded-md text-xs sm:text-sm transition-colors disabled:opacity-60"
-                                    >
-                                        {isPlacingOrder ? 'Processing...' : `Pay ${formatCurrency(youPay)}`}
-                                    </button>
-                                </div>
-                            ) : (
-                                <div className="bg-white border border-gray-200 rounded-lg p-4">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div className="flex items-center gap-2.5">
-                                            <ActiveMethodIcon className="w-4 h-4 text-gray-800" />
-                                            <span className="text-sm font-semibold text-gray-900">
-                                                {activeMethod.label}
-                                            </span>
-                                        </div>
-                                        <span className="w-4 h-4 rounded-full border border-[#4E9F3D] flex items-center justify-center">
-                                            <span className="w-2 h-2 rounded-full bg-[#4E9F3D]" />
+                            <div className="bg-white border border-gray-200 rounded-lg p-4">
+                                <div className="flex items-center justify-between mb-2">
+                                    <div className="flex items-center gap-2.5">
+                                        <ActiveMethodIcon className="w-4 h-4 text-gray-800" />
+                                        <span className="text-sm font-semibold text-gray-900">
+                                            {activeMethod.label}
                                         </span>
                                     </div>
-
-                                    <p className="text-[11px] text-gray-600 leading-relaxed mb-4">
-                                        {activeMethod.description}
-                                    </p>
-
-                                    <button
-                                        type="button"
-                                        disabled={isPlacingOrder || isDeliveryBlocked || hasOutOfStockItem}
-                                        onClick={handlePlaceOrder}
-                                        className="w-full bg-[#F7C61F] hover:bg-[#E5B515] text-gray-900 font-semibold py-2.5 rounded-md text-xs sm:text-sm transition-colors disabled:opacity-60"
-                                    >
-                                        {isPlacingOrder
-                                            ? 'Placing Order...'
-                                            : selectedPayment === 'cod'
-                                            ? `Place Order (${formatCurrency(youPay)})`
-                                            : `Pay ${formatCurrency(youPay)}`}
-                                    </button>
+                                    <span className="w-4 h-4 rounded-full border border-[#4E9F3D] flex items-center justify-center">
+                                        <span className="w-2 h-2 rounded-full bg-[#4E9F3D]" />
+                                    </span>
                                 </div>
-                            )}
+
+                                <p className="text-[11px] text-gray-600 leading-relaxed mb-4">
+                                    {activeMethod.description}
+                                </p>
+
+                                <button
+                                    type="button"
+                                    disabled={isPlacingOrder || isDeliveryBlocked || hasOutOfStockItem}
+                                    onClick={handlePlaceOrder}
+                                    className="w-full bg-[#F7C61F] hover:bg-[#E5B515] text-gray-900 font-semibold py-2.5 rounded-md text-xs sm:text-sm transition-colors disabled:opacity-60"
+                                >
+                                    {isPlacingOrder
+                                        ? 'Placing Order...'
+                                        : selectedPayment === 'cod'
+                                        ? `Place Order (${formatCurrency(youPay)})`
+                                        : `Pay ${formatCurrency(youPay)}`}
+                                </button>
+                            </div>
                         </div>
 
                         {/* Right Column: Price Summary */}
