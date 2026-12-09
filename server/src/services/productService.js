@@ -138,7 +138,9 @@ export const getProducts = async (filters) => {
   }
   let query = getProductClient().from('seller_products').select(PRODUCT_COLUMNS, { count: 'exact' });
   query = applyCatalogVisibility(applyFilters(query, filters), sellersToQuery).order(sortColumn(filters.sortBy), { ascending: filters.sortOrder === 'asc' }).range(from, to);
-  let { data, error, count } = await query;
+  const { data: initialData, error, count: initialCount } = await query;
+  let data = initialData;
+  let count = initialCount;
   if (error) throw new AppError(error.message, 500);
   // If location-matched sellers have no active products at all, fall back to all active sellers.
   if ((!data || data.length === 0) && sellersToQuery !== activeSellerIds && activeSellerIds.length > 0) {

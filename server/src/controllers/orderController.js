@@ -18,43 +18,6 @@ const getUserName = (req) =>
 const SHIPPED_STATUSES = new Set(['Shipped', 'In Transit', 'Out for Delivery', 'Delivered']);
 const RETURN_WINDOW_DAYS = 7;
 
-const ORDER_STATUS_NOTIFICATION_COPY = {
-  Paid: {
-    title: 'Payment Confirmed',
-    message: 'Your payment was successful and your order is being prepared.',
-  },
-  Shipped: {
-    title: 'Order Shipped',
-    message: 'Your order has been shipped and is on the way.',
-  },
-  'In Transit': {
-    title: 'Order In Transit',
-    message: 'Your order is moving through the delivery network.',
-  },
-  'Out for Delivery': {
-    title: 'Out for Delivery',
-    message: 'Your order is out for delivery and should reach you soon.',
-  },
-  Delivered: {
-    title: 'Order Delivered',
-    message: 'Your order has been delivered successfully.',
-  },
-  Cancelled: {
-    title: 'Order Cancelled',
-    message: 'Your order has been cancelled.',
-  },
-  'Return Requested': {
-    title: 'Return Requested',
-    message: 'Your return request has been submitted.',
-  },
-};
-
-const getOrderStatusNotificationCopy = (status) =>
-  ORDER_STATUS_NOTIFICATION_COPY[status] || {
-    title: 'Order Status Updated',
-    message: `Your order status changed to ${status}.`,
-  };
-
 const REVIEW_IMAGES_BUCKET = 'review-images';
 
 export const getOrders = async (req, res, next) => {

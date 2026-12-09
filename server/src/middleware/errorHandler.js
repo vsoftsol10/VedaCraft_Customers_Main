@@ -6,7 +6,6 @@
  * in the middleware chain (4-argument signature).
  */
 
-// eslint-disable-next-line no-unused-vars
 import fs from 'fs';
 
 const isSupabaseNetworkError = (err) => {
@@ -20,7 +19,7 @@ const isSupabaseNetworkError = (err) => {
   );
 };
 
-export const errorHandler = (err, req, res, next) => {
+export const errorHandler = (err, req, res, _next) => {
   const supabaseNetworkError = isSupabaseNetworkError(err);
 
   // Log the full error in development
@@ -41,7 +40,7 @@ export const errorHandler = (err, req, res, next) => {
     console.error('[Error]', errDetails);
     try {
       fs.writeFileSync('last_error.json', JSON.stringify(errDetails, null, 2));
-    } catch (e) {}
+    } catch {}
   } else {
     // Minimal logging in production
     console.error(`[Error] ${req.method} ${req.path} — ${err.message}`);

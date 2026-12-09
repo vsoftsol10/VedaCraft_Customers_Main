@@ -24,7 +24,7 @@ router.put(
   requireRole('admin'),
   validateProductId,
   productDetailController.upsertProductDetail
-);
+);``
 router.get('/:id', validateProductId, productController.getProductById);
 
 export default router;
