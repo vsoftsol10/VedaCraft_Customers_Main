@@ -105,7 +105,7 @@ export default function ProfilePage() {
             {/* Mobile backdrop overlay */}
             {isSidebarOpen && (
                 <div
-                    className="fixed inset-0 bg-black/40 z-40 md:hidden"
+                    className="fixed inset-0 bg-black/40 z-30 md:hidden"
                     onClick={closeSidebar}
                 />
             )}
@@ -116,7 +116,7 @@ export default function ProfilePage() {
                     {/* Sidebar */}
                     <aside
                         className={`
-                            fixed md:static top-0 left-0 h-full md:h-auto w-64 md:w-56 flex-shrink-0 z-50
+                            fixed md:static top-0 left-0 h-full md:h-auto w-64 md:w-56 flex-shrink-0 z-40
                             transform transition-transform duration-300 ease-in-out
                             ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
                             md:translate-x-0

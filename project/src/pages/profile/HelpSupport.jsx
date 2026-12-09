@@ -75,7 +75,7 @@ export default function HelpSupport() {
         {latestOrder ? (
           <button
             type="button"
-            onClick={() => navigate(`/profile/orders/${encodeURIComponent(latestOrder.id)}`)}
+            onClick={() => navigate(`/profile/help/orders/${encodeURIComponent(latestOrder.id)}`)}
             className="flex min-h-36 w-full items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2d6a2d]/30"
           >
             <div className="h-24 w-24 flex-shrink-0 overflow-hidden rounded-md border border-gray-100 bg-[#f7f7f3]">
