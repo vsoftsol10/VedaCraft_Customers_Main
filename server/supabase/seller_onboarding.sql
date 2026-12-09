@@ -3,7 +3,7 @@ create table if not exists public.seller_applications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null unique references auth.users(id) on delete cascade,
   full_name text, business_name text, business_email text, pan_number text, gst_number text,
-  store_name text, store_type text, city text, pincode text, store_description text,
+  store_name text, store_type text, city text, pincode text, pickup_address text, store_description text,
   account_holder_name text, account_number text, ifsc_code text, bank_name text, branch_name text, account_type text,
   status text not null default 'draft' check (status in ('draft', 'submitted', 'under_review', 'approved', 'rejected')),
   current_step smallint not null default 1 check (current_step between 1 and 6),

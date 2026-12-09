@@ -781,6 +781,8 @@
       },
       "city": "City",
       "pincode": "Pincode",
+      "pickupAddress": "Pickup Address",
+      "pickupAddressPlaceholder": "Enter pickup address (Shop/House no, Building, Street, Area, Landmark)",
       "storeDescription": "Store description"
     },
     "step3": {
@@ -819,6 +821,7 @@
       "storeName": "Store Name",
       "storeCategory": "Store Category",
       "cityPincode": "City / Pincode",
+      "pickupAddress": "Pickup Address",
       "description": "Description",
       "bankInfo": "Bank Information",
       "accountHolder": "Account Holder",

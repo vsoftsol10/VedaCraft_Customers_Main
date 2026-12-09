@@ -11,7 +11,7 @@ import vedaCraftsLogo from '../assets/products/Vsoft Logo black cropped.png';
 
 const stepKeys = ['account', 'otp_verify', 'business', 'store', 'bank', 'documents', 'review'];
 const stepLabels = { account: 'Account', otp_verify: 'OTP Verify', business: 'Business Information', store: 'Store Setup', bank: 'Bank details', documents: 'Documents', review: 'Review & Complete' };
-const initialData = { full_name: '', business_name: '', business_email: '', pan_number: '', gst_number: '', store_name: '', store_type: '', city: '', pincode: '', store_description: '', account_holder_name: '', account_number: '', ifsc_code: '', bank_name: '', branch_name: '', account_type: '' };
+const initialData = { full_name: '', business_name: '', business_email: '', pan_number: '', gst_number: '', store_name: '', store_type: '', city: '', pincode: '', pickup_address: '', store_description: '', account_holder_name: '', account_number: '', ifsc_code: '', bank_name: '', branch_name: '', account_type: '' };
 
 const otpFeatureItems = [
   {
@@ -579,6 +579,18 @@ const stepHeadings = {
             />
           </div>
           <label className="block text-xs font-semibold text-slate-700 sm:text-sm">
+            {t('sellerOnboarding.step2.pickupAddress', 'Pickup Address')} *
+            <textarea
+              name="pickup_address"
+              value={values.pickup_address || ''}
+              onChange={update}
+              rows="2"
+              required
+              placeholder={t('sellerOnboarding.step2.pickupAddressPlaceholder', 'Enter pickup address (Shop/House no, Building, Street, Area, Landmark)')}
+              className="mt-1.5 w-full rounded-lg border border-slate-200/90 bg-white/95 px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-slate-700 sm:text-sm">
             Store Description
             <textarea
               name="store_description"
@@ -737,6 +749,7 @@ const stepHeadings = {
               <Detail label={t('sellerOnboarding.step5.storeName')} value={values.store_name} />
               <Detail label={t('sellerOnboarding.step5.storeCategory')} value={values.store_type} />
               <Detail label={t('sellerOnboarding.step5.cityPincode')} value={[values.city, values.pincode].filter(Boolean).join(' - ')} />
+              <Detail label={t('sellerOnboarding.step5.pickupAddress', 'Pickup Address')} value={values.pickup_address} />
               <Detail label={t('sellerOnboarding.step5.description')} value={values.store_description} />
             </ReviewCard>
             <ReviewCard title={t('sellerOnboarding.step5.bankInfo')}>
