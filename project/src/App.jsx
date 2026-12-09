@@ -25,6 +25,7 @@ import OrderTrackingPage from './pages/profile/OrderTrackingPage';
 import Notifications from './pages/profile/Notifications';
 import AddressPage from './pages/profile/AddressPage';
 import HelpSupport from './pages/profile/HelpSupport';
+import OrderHelpPage from './pages/profile/OrderHelpPage';
 import EcoImpact from './pages/profile/EcoImpact';
 import SizeProfile from './pages/profile/SizeProfile';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -105,6 +106,7 @@ function App() {
                         <Route path="notifications" element={<Notifications />}/>
                         <Route path="address" element={<AddressPage />}/>
                         <Route path="help" element={<HelpSupport />}/>
+                        <Route path="help/orders/:orderId" element={<OrderHelpPage />}/>
                       </Route>
                     </Routes>
                   </ProfileGuard>}/>

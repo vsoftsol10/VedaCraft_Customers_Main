@@ -1,6 +1,6 @@
 {
   "message": "TypeError: fetch failed",
-  "stack": "AppError: TypeError: fetch failed\n    at getActiveSellerIds (file:///C:/Users/kavitha/OneDrive/Desktop/VedaCraft_Customers_Main/server/src/services/productService.js:93:20)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async Module.getProducts (file:///C:/Users/kavitha/OneDrive/Desktop/VedaCraft_Customers_Main/server/src/services/productService.js:130:27)\n    at async getProducts (file:///C:/Users/kavitha/OneDrive/Desktop/VedaCraft_Customers_Main/server/src/controllers/productController.js:6:32)",
+  "stack": "AppError: TypeError: fetch failed\n    at getActiveSellerIds (file:///C:/Users/kathir/Downloads/VedaCraft_Customers_Main/VedaCraft_Customers_Main/server/src/services/productService.js:93:20)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async Module.getProducts (file:///C:/Users/kathir/Downloads/VedaCraft_Customers_Main/VedaCraft_Customers_Main/server/src/services/productService.js:130:27)\n    at async getProducts (file:///C:/Users/kathir/Downloads/VedaCraft_Customers_Main/VedaCraft_Customers_Main/server/src/controllers/productController.js:6:32)",
   "path": "/api/v1/products",
   "method": "GET"
 }
